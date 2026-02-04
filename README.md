@@ -14,7 +14,18 @@ Il processo non consiste nel copiare i file manualmente. Invece, collegherai il 
 
 #### Parte 1: Carica il tuo progetto su un Repository GitHub
 
-Attualmente ti trovi in un ambiente di sviluppo che contiene tutti i file del tuo progetto. Per caricarli su GitHub, dovrai usare un terminale e alcuni comandi `git`.
+Attualmente ti trovi in un ambiente di sviluppo che contiene tutti i file del tuo progetto. Per caricarli su GitHub, hai due opzioni:
+
+**Opzione A: Usare il pulsante "Pubblica" (consigliata)**
+
+In alto nell'interfaccia di Firebase Studio, dovresti vedere un pulsante "Pubblica" o "Commit". Questo pulsante è una scorciatoia per caricare le tue modifiche su un repository di codice.
+*   Se non hai ancora collegato il tuo account GitHub, ti chiederà di autenticarti.
+*   Una volta autenticato, ti guiderà nella creazione di un nuovo repository o nel collegamento a uno esistente.
+*   Questo è il modo più semplice per trasferire il tuo codice su GitHub da questo ambiente.
+
+**Opzione B: Usare la riga di comando**
+
+Se preferisci usare il terminale o se il pulsante "Pubblica" non è disponibile:
 
 1.  **Crea un nuovo repository su GitHub**:
     *   Vai sul tuo account GitHub e crea un nuovo repository vuoto. **Non** inizializzarlo con un file README, .gitignore o licenza, perché il tuo progetto li ha già.
@@ -33,7 +44,11 @@ Attualmente ti trovi in un ambiente di sviluppo che contiene tutti i file del tu
         ```
     *   Questo caricherà tutti i file del tuo progetto nel tuo nuovo repository GitHub.
 
-#### Parte 2: Collega Firebase a GitHub
+---
+
+#### Parte 2: Collega Firebase a GitHub e Distribuisci
+
+Una volta che il tuo codice è su GitHub (usando l'Opzione A o B), il passo finale è nella Firebase Console.
 
 1.  **Vai alla Firebase Console**:
     *   Vai alla [Firebase Console](https://console.firebase.google.com/).
