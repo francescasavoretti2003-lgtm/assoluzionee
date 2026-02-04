@@ -1,51 +1,51 @@
 # Firebase Studio
 
-This is a NextJS starter in Firebase Studio.
+Questo è uno starter NextJS in Firebase Studio.
 
-To get started, take a look at src/app/page.tsx.
+Per iniziare, dai un'occhiata a `src/app/page.tsx`.
 
-## Deploying Your Application
+## Pubblicare la Tua Applicazione
 
-To make your application public and accessible via a URL, you need to deploy it to a hosting service. This project is set up to work seamlessly with Firebase App Hosting.
+Per rendere la tua applicazione pubblica e accessibile tramite un URL, devi distribuirla (in inglese, "deploy") su un servizio di hosting. Questo progetto è già configurato per funzionare perfettamente con Firebase App Hosting.
 
-The process doesn't involve copying files manually. Instead, you connect your code repository (like GitHub) to Firebase.
+Il processo non consiste nel copiare i file manualmente. Invece, collegherai il tuo repository di codice (come GitHub) a Firebase.
 
-### Step-by-Step Instructions
+### Istruzioni Passo-Passo
 
-#### Part 1: Push your project to a GitHub Repository
+#### Parte 1: Carica il tuo progetto su un Repository GitHub
 
-You are currently working inside a development environment that contains all your project files. To get them onto GitHub, you'll need to use a terminal and some `git` commands.
+Attualmente ti trovi in un ambiente di sviluppo che contiene tutti i file del tuo progetto. Per caricarli su GitHub, dovrai usare un terminale e alcuni comandi `git`.
 
-1.  **Create a new repository on GitHub**:
-    *   Go to your GitHub account and create a new, empty repository. Do **not** initialize it with a README, .gitignore, or license file, as your project already has these.
-    *   After creating the repository, GitHub will show you a page with the repository's URL. It will look something like `https://github.com/your-username/your-repository-name.git`. Copy this URL.
+1.  **Crea un nuovo repository su GitHub**:
+    *   Vai sul tuo account GitHub e crea un nuovo repository vuoto. **Non** inizializzarlo con un file README, .gitignore o licenza, perché il tuo progetto li ha già.
+    *   Dopo aver creato il repository, GitHub ti mostrerà una pagina con l'URL del repository. Sarà qualcosa di simile a `https://github.com/tuo-username/nome-tuo-repository.git`. Copia questo URL.
 
-2.  **Upload your code from this environment**:
-    *   Open a terminal in this development environment.
-    *   GitHub provides instructions for "…or push an existing repository from the command line". You should follow those. The commands will be similar to this (replace the URL with the one you copied):
+2.  **Carica il tuo codice da questo ambiente**:
+    *   Apri un terminale in questo ambiente di sviluppo.
+    *   GitHub fornisce le istruzioni per "...o carica un repository esistente dalla riga di comando" (in inglese: "...or push an existing repository from the command line"). Dovresti seguire quelle. I comandi saranno simili a questi (sostituisci l'URL con quello che hai copiato):
         ```bash
         git init
         git add .
-        git commit -m "First commit"
+        git commit -m "Primo commit"
         git branch -M main
-        git remote add origin https://github.com/your-username/your-repository-name.git
+        git remote add origin https://github.com/tuo-username/nome-tuo-repository.git
         git push -u origin main
         ```
-    *   This will upload all your project files to your new GitHub repository.
+    *   Questo caricherà tutti i file del tuo progetto nel tuo nuovo repository GitHub.
 
-#### Part 2: Connect Firebase to GitHub
+#### Parte 2: Collega Firebase a GitHub
 
-1.  **Navigate to the Firebase Console**:
-    *   Go to the [Firebase Console](https://console.firebase.google.com/).
-    *   Select the Firebase project associated with this app (the project ID is `studio-5269613713-d4938`).
+1.  **Vai alla Firebase Console**:
+    *   Vai alla [Firebase Console](https://console.firebase.google.com/).
+    *   Seleziona il progetto Firebase associato a questa app (l'ID del progetto è `studio-5269613713-d4938`).
 
-2.  **Go to App Hosting**:
-    *   In the main navigation on the left, under the "Build" section, click on **App Hosting**.
+2.  **Vai su App Hosting**:
+    *   Nel menu di navigazione principale a sinistra, sotto la sezione "Build", clicca su **App Hosting**.
 
-3.  **Connect Your GitHub Repository**:
-    *   Follow the on-screen prompts to connect your GitHub account and select the repository you just created.
+3.  **Collega il tuo Repository GitHub**:
+    *   Segui le istruzioni a schermo per collegare il tuo account GitHub e selezionare il repository che hai appena creato.
 
-4.  **Deploy**:
-    *   Firebase App Hosting will guide you through the final steps. It will set up a connection that automatically deploys your app every time you push a new change to your `main` branch.
+4.  **Distribuisci (Deploy)**:
+    *   Firebase App Hosting ti guiderà attraverso i passaggi finali. Imposterà una connessione che distribuirà automaticamente la tua app ogni volta che caricherai una nuova modifica sul tuo ramo `main`.
 
-Once the first deployment is complete, you will receive a public URL where you and anyone else can access your application.
+Una volta completata la prima distribuzione, riceverai un URL pubblico dove tu e chiunque altro potrete accedere alla tua applicazione.
