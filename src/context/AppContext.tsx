@@ -3,6 +3,7 @@
 import React, { createContext, useState, useCallback } from 'react';
 import type { AppContextType, ConfessionState, Language, Profile, Answer } from '@/lib/types';
 import type { PersonalizedGuiltReductionOutput } from '@/ai/flows/personalized-guilt-reduction';
+import { getAuth, signOut } from 'firebase/auth';
 
 
 const initialState: ConfessionState = {
@@ -23,7 +24,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setState((prevState) => ({ ...prevState, language: lang }));
   }, []);
 
-  const setProfile = useCallback((profile: Profile) => {
+  const setProfile = useCallback((profile: Profile | null) => {
     setState((prevState) => ({ ...prevState, profile }));
   }, []);
 
@@ -48,6 +49,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const resetState = useCallback(() => {
+    try {
+      const auth = getAuth();
+      signOut(auth);
+    } catch (e) {
+      console.error("Error signing out: ", e)
+    }
     setState(initialState);
   }, []);
 
@@ -63,3 +70,4 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 };
+    

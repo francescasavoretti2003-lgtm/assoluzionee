@@ -41,6 +41,36 @@
         "photoUrl"
       ]
     },
+    "Participant": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Participant",
+      "description": "Represents a user's publicly visible data for the tribunal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The user's unique ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's name or nickname."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "URL to the user's photo.",
+          "format": "uri"
+        },
+        "biggestFault": {
+          "type": "string",
+          "description": "The user's biggest fault as determined by the app. This is language-dependent."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "photoUrl"
+      ]
+    },
     "Question": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Question",
@@ -217,8 +247,25 @@
             }
           ]
         }
+      },
+      {
+        "path": "/participants/{userId}",
+        "definition": {
+          "entityName": "Participant",
+          "schema": {
+            "$ref": "#/backend/entities/Participant"
+          },
+          "description": "Publicly available data for the Tribunal. Readable by all authenticated users, but only writable by the owner.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The user's unique ID."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "This Firestore structure is designed to support the 'Cyclical Guilt' application, focusing on user profile creation, guilt assessment, and the presentation of personalized data. The structure prioritizes Authorization Independence by avoiding hierarchical dependencies and using path-based ownership for user data. All role-based authorization will depend only on the `request.auth.uid` without custom claims.\n\nThe data structure is segregated into collections with homogeneous security postures. User profiles, questions, answers, and guilt scores are stored in separate collections, each with specific security rules.\n\nThe structure is designed to efficiently use security rules that are not filters. The design applies to both private and collaborative data. For private data, Path-Based ownership is implemented using the `/users/{userId}` pattern. Collaborative data uses membership maps for authorization.\n\n**Authorization Independence (Denormalization):** The `Answer` and `GuiltScore` subcollections denormalize the `userProfileId`. This allows security rules to validate that the authenticated user matches the `userProfileId` without needing to perform a `get()` on the parent `UserProfile` document. This is critical for atomic operations and avoids the problems associated with hierarchical authorization.\n\n**QAPs (Rules are not Filters):**\n*   The structure supports secure `list` operations because access control is enforced at the document level. For example, listing answers for a specific user can be done securely using the path `/users/{userId}/answers`, where security rules ensure that only the authenticated user can access their own answers.\n\n**Invariants:**\n*   The structure supports the integrity of ownership by using path-based ownership and enforcing that the `userProfileId` in `Answer` and `GuiltScore` documents matches the authenticated user's UID.\n\n**Specific Paths and Their Purpose:**\n*   `/users/{userId}/profile`: Stores user profile information. Security rules ensure only the authenticated user can read/write their profile.\n*   `/questions/{questionId}`: Stores the questions for the guilt assessment. This collection can be publicly readable, or access can be restricted to authorized personnel.\n*   `/users/{userId}/answers/{answerId}`: Stores user answers to the questions. Security rules ensure only the authenticated user can read/write their answers.\n*   `/users/{userId}/guiltScore`: Stores the user's overall guilt score. Security rules ensure only the authenticated user can read/write their score."
+    "reasoning": "This Firestore structure is designed to support the 'Cyclical Guilt' application, focusing on user profile creation, guilt assessment, and the presentation of personalized data. The structure prioritizes Authorization Independence by avoiding hierarchical dependencies and using path-based ownership for user data. All role-based authorization will depend only on the `request.auth.uid` without custom claims.\n\nThe data structure is segregated into collections with homogeneous security postures. User profiles, questions, answers, and guilt scores are stored in separate collections, each with specific security rules.\n\nThe structure is designed to efficiently use security rules that are not filters. The design applies to both private and collaborative data. For private data, Path-Based ownership is implemented using the `/users/{userId}` pattern. For public data to be used in the Tribunal, a `/participants` collection is created. It is readable by all signed-in users, but each user can only write to their own document.\n\n**Authorization Independence (Denormalization):** The `Answer` and `GuiltScore` subcollections denormalize the `userProfileId`. This allows security rules to validate that the authenticated user matches the `userProfileId` without needing to perform a `get()` on the parent `UserProfile` document. This is critical for atomic operations and avoids the problems associated with hierarchical authorization.\n\n**QAPs (Rules are not Filters):**\n*   The structure supports secure `list` operations because access control is enforced at the document level. For example, listing answers for a specific user can be done securely using the path `/users/{userId}/answers`, where security rules ensure that only the authenticated user can access their own answers.\n\n**Invariants:**\n*   The structure supports the integrity of ownership by using path-based ownership and enforcing that the `userProfileId` in `Answer` and `GuiltScore` documents matches the authenticated user's UID.\n\n**Specific Paths and Their Purpose:**\n*   `/users/{userId}/profile`: Stores user profile information. Security rules ensure only the authenticated user can read/write their profile.\n*   `/questions/{questionId}`: Stores the questions for the guilt assessment. This collection can be publicly readable, or access can be restricted to authorized personnel.\n*   `/users/{userId}/answers/{answerId}`: Stores user answers to the questions. Security rules ensure only the authenticated user can read/write their answers.\n*   `/users/{userId}/guiltScore`: Stores the user's overall guilt score. Security rules ensure only the authenticated user can read/write their score.\n*   `/participants/{userId}`: Stores public data for the tribunal. Readable by all signed-in users, writable only by the owner."
   }
 }
+    

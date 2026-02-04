@@ -1,41 +1,50 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useAppContext } from '@/hooks/use-app-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import type { Participant } from '@/lib/types';
+import { Loader2 } from 'lucide-react';
 
-const mockParticipants = [
-  { id: 1, name: 'Alex', photo: PlaceHolderImages.find(p => p.id === 'mock-user-1')?.imageUrl, fault: { en: 'Changes their smartphone every year.', it: 'Cambia il suo smartphone ogni anno.' } },
-  { id: 2, name: 'Jules', photo: PlaceHolderImages.find(p => p.id === 'mock-user-2')?.imageUrl, fault: { en: 'Keeps over 50 tabs open at all times.', it: 'Mantiene oltre 50 schede aperte in ogni momento.' } },
-  { id: 3, name: 'Sam', photo: PlaceHolderImages.find(p => p.id === 'mock-user-3')?.imageUrl, fault: { en: 'Believes technology will solve the climate crisis.', it: 'Crede che la tecnologia risolverà la crisi climatica.' } },
-  { id: 4, name: 'Casey', photo: PlaceHolderImages.find(p => p.id === 'mock-user-4')?.imageUrl, fault: { en: 'Uses food delivery services daily.', it: 'Usa servizi di consegna cibo quotidianamente.' } },
-  { id: 5, name: 'Morgan', photo: PlaceHolderImages.find(p => p.id === 'mock-user-5')?.imageUrl, fault: { en: 'Has 3 unused chargers in a drawer.', it: 'Ha 3 caricatori inutilizzati in un cassetto.' } },
-].filter(p => p.photo); // Ensure we only use participants with photos
 
 export default function PurgatoryPage() {
   const router = useRouter();
-  const { profile, language, totalScore, setAiResponse, aiResponse, answers } = useAppContext(); // Simplified to add points, not a real leaderboard
-  const [step, setStep] = useState(0); // 0 = tribunal, 1 = your fault, 2 = final message
+  const { profile, language, answers } = useAppContext();
+  const { user, firestore } = useFirebase();
+
+  const participantsCol = useMemoFirebase(() => collection(firestore, 'participants'), [firestore]);
+  const { data: participants, isLoading: isLoadingParticipants } = useCollection<Participant>(participantsCol);
+
+  const [step, setStep] = useState(0); 
   const [tribunalIndex, setTribunalIndex] = useState(0);
   const [judgement, setJudgement] = useState<'guilty' | 'not_guilty' | null>(null);
 
   useEffect(() => {
-    if (!profile) router.push('/');
-  }, [profile, router]);
+    if (!user) router.push('/');
+  }, [user, router]);
+  
+  const otherParticipants = useMemo(() => {
+      if (!participants || !user) return [];
+      // Only show participants who have a fault and are not the current user
+      return participants.filter(p => p.id !== user.uid && p.biggestFault);
+  }, [participants, user]);
+
+  const currentUserParticipantDoc = useMemoFirebase(() => user ? doc(firestore, 'participants', user.uid) : null, [user, firestore]);
+  const { data: currentUserParticipant, isLoading: isLoadingCurrentUserParticipant } = useDoc<Participant>(currentUserParticipantDoc);
+
 
   const isEnglish = language === 'en';
   
   const handleJudgement = (verdict: 'guilty' | 'not_guilty') => {
     setJudgement(verdict);
-    // In a real app, this would update a database
-    // Here we just simulate a delay and move to the next
     setTimeout(() => {
-      if (tribunalIndex < mockParticipants.length -1 && tribunalIndex < 2) { // Judge 3 people
+      if (tribunalIndex < otherParticipants.length -1 && tribunalIndex < 2) { // Judge up to 3 people
         setTribunalIndex(tribunalIndex + 1);
         setJudgement(null);
       } else {
@@ -45,8 +54,10 @@ export default function PurgatoryPage() {
   };
   
   const getBiggestFault = () => {
-    if (aiResponse?.summary) return aiResponse.summary;
-
+    if (currentUserParticipant?.biggestFault) {
+        return currentUserParticipant.biggestFault;
+    }
+    // Fallback if not loaded yet
     const sortedAnswers = Object.values(answers).sort((a, b) => b.score - a.score);
     if(sortedAnswers.length > 0) {
       return isEnglish ? `Your biggest impact comes from: ${sortedAnswers[0].questionText}` : `Il tuo impatto maggiore deriva da: ${sortedAnswers[0].questionText}`;
@@ -54,28 +65,37 @@ export default function PurgatoryPage() {
     return isEnglish ? "Your complicity is perfectly distributed." : "La tua complicità è perfettamente distribuita.";
   };
 
-  const currentParticipant = mockParticipants[tribunalIndex];
-
-  if (!profile) return null;
+  const currentParticipantToJudge = otherParticipants[tribunalIndex];
+  
+  if (!user || !profile) return null;
+  
+  if (isLoadingParticipants || isLoadingCurrentUserParticipant) {
+      return (
+          <div className="min-h-screen flex flex-col items-center justify-center p-4">
+              <Loader2 className="h-16 w-16 animate-spin text-accent"/>
+              <p className="mt-4 text-muted-foreground font-code">{isEnglish ? "Entering Purgatory..." : "Entrando nel Purgatorio..."}</p>
+          </div>
+      )
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-md text-center bg-card/30 border-border/50 backdrop-blur-sm">
         <CardContent className="p-6">
-          {step === 0 && currentParticipant && (
+          {step === 0 && currentParticipantToJudge && (
             <motion.div key={tribunalIndex} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <h2 className="text-2xl font-bold mb-4 glitch">{isEnglish ? 'The Tribunal' : 'Il Tribunale'}</h2>
               <Image
-                src={currentParticipant.photo!}
-                alt={currentParticipant.name}
+                src={currentParticipantToJudge.photoUrl!}
+                alt={currentParticipantToJudge.name}
                 width={128}
                 height={128}
                 className="w-32 h-32 rounded-full mx-auto mb-4 border-2 border-border"
                 data-ai-hint="person portrait"
               />
-              <p className="text-lg font-bold">{currentParticipant.name}</p>
+              <p className="text-lg font-bold">{currentParticipantToJudge.name}</p>
               <p className="text-muted-foreground font-code text-xl my-4">
-                "{currentParticipant.fault[language]}"
+                "{currentParticipantToJudge.biggestFault}"
               </p>
               <div className="flex justify-center gap-4 mt-6">
                 <Button variant="destructive" onClick={() => handleJudgement('guilty')} disabled={!!judgement}>
@@ -89,10 +109,17 @@ export default function PurgatoryPage() {
             </motion.div>
           )}
 
+          {step === 0 && !currentParticipantToJudge && (
+             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <p className="text-lg mb-4">{isEnglish ? 'The tribunal is empty. You are the first to confess.' : 'Il tribunale è vuoto. Sei il primo a confessare.'}</p>
+                <Button onClick={() => setStep(1)}>{isEnglish ? 'Face your judgement' : 'Affronta il tuo giudizio'}</Button>
+            </motion.div>
+          )}
+
           {step === 1 && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <p className="text-lg mb-4">
-                {profile.name}, {isEnglish ? 'according to this app, your greatest fault is:' : 'la tua colpa più grande secondo questa app è:'}
+                {profile.name}, {isEnglish ? 'according to the system, your greatest fault is:' : 'secondo il sistema, la tua colpa più grande è:'}
               </p>
               <p className="text-2xl text-accent font-code font-bold my-6">
                 {getBiggestFault()}
@@ -126,3 +153,4 @@ export default function PurgatoryPage() {
     </div>
   );
 }
+    

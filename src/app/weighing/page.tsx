@@ -8,10 +8,13 @@ import { useAppContext } from '@/hooks/use-app-context';
 import { getPersonalizedActions } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 export default function WeighingPage() {
   const router = useRouter();
   const { profile, totalScore, answers, language, setAiResponse, setIsLoadingAi, isLoadingAi } = useAppContext();
+  const { firestore, user } = useFirebase();
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -29,6 +32,12 @@ export default function WeighingPage() {
 
     const aiResult = await getPersonalizedActions({ confessionData, language });
     setAiResponse(aiResult);
+    
+    if (user && aiResult?.summary) {
+      const participantRef = doc(firestore, 'participants', user.uid);
+      updateDocumentNonBlocking(participantRef, { biggestFault: aiResult.summary });
+    }
+    
     setIsLoadingAi(false);
     setStep(3);
   };
@@ -146,3 +155,4 @@ function ActionSuggestion({ onDone }: { onDone: () => void }) {
         </motion.div>
     );
 }
+    

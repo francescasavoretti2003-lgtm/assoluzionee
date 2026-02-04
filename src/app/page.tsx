@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Camera, User, Binary, Cake, Languages } from 'lucide-react';
+import { Camera, User, Binary, Cake, Languages, Loader2 } from 'lucide-react';
 import { useAppContext } from '@/hooks/use-app-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { useFirebase, initiateAnonymousSignIn, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import type { Profile } from '@/lib/types';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Name or nickname is required.'),
@@ -26,8 +29,10 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 export default function ProfileCreationPage() {
   const router = useRouter();
   const { setLanguage, setProfile, language } = useAppContext();
+  const { auth, firestore, user } = useFirebase();
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -50,14 +55,58 @@ export default function ProfileCreationPage() {
     }
   };
 
+  const saveProfile = (data: ProfileFormValues, uid: string) => {
+    const profileData: Profile = {
+      id: uid,
+      name: data.name,
+      gender: data.gender,
+      age: data.age,
+      photo: photo!,
+      photoUrl: photo!, // Using data URI as photoUrl
+      language: language,
+    };
+    
+    // Data for the public participants collection
+    const participantData = {
+        id: uid,
+        name: data.name,
+        photoUrl: photo!,
+        biggestFault: '', // Will be updated later
+    };
+
+    const profileDocRef = doc(firestore, 'users', uid, 'profile', uid);
+    const participantDocRef = doc(firestore, 'participants', uid);
+
+    setDocumentNonBlocking(profileDocRef, profileData, { merge: true });
+    setDocumentNonBlocking(participantDocRef, participantData, { merge: true });
+
+    setProfile(profileData);
+    router.push('/confession');
+  };
+
   const onSubmit = (data: ProfileFormValues) => {
     if (!photo) {
       setPhotoError('A photo is mandatory.');
       return;
     }
-    setProfile({ ...data, photo });
-    router.push('/confession');
+    setIsSubmitting(true);
+    if (!user) {
+      initiateAnonymousSignIn(auth);
+      // The useEffect below will handle saving the profile once the user is signed in
+    } else {
+      // If user is already signed in, just save the profile.
+      saveProfile(data, user.uid);
+    }
   };
+
+  useEffect(() => {
+    // This effect runs when the user is authenticated and the form was submitted.
+    if (user && isSubmitting) {
+      const values = form.getValues();
+      saveProfile(values, user.uid);
+    }
+  }, [user, isSubmitting]);
+
 
   const isEnglish = language === 'en';
 
@@ -163,8 +212,8 @@ export default function ProfileCreationPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full font-bold">
-                {isEnglish ? 'BEGIN CONFESSION' : 'INIZIA LA CONFESSIONE'}
+              <Button type="submit" className="w-full font-bold" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (isEnglish ? 'BEGIN CONFESSION' : 'INIZIA LA CONFESSIONE')}
               </Button>
             </form>
           </Form>
@@ -173,3 +222,4 @@ export default function ProfileCreationPage() {
     </div>
   );
 }
+    

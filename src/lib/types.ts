@@ -3,10 +3,20 @@ import type { PersonalizedGuiltReductionOutput } from '@/ai/flows/personalized-g
 export type Language = 'en' | 'it';
 
 export type Profile = {
+  id: string; // Firebase Auth UID
   name: string;
   gender: string;
   age: number;
-  photo: string;
+  photo: string; // This is the data URI
+  language: Language;
+  photoUrl: string; // This is the data URI
+};
+
+export type Participant = {
+  id: string;
+  name: string;
+  photoUrl: string;
+  biggestFault: string;
 };
 
 export type Question = {
@@ -44,7 +54,7 @@ export type AppContextType = {
   language: Language;
   setLanguage: (lang: Language) => void;
   profile: Profile | null;
-  setProfile: (profile: Profile) => void;
+  setProfile: (profile: Profile | null) => void;
   answers: Record<string, Answer>;
   addAnswer: (answer: Answer) => void;
   totalScore: number;
@@ -54,3 +64,4 @@ export type AppContextType = {
   setIsLoadingAi: (loading: boolean) => void;
   resetState: () => void;
 };
+    

@@ -8,7 +8,9 @@
  * The security model is built on Path-Based Ownership. A user's authenticated
  * UID must match the `{userId}` segment in the document path for access to be
  * granted. This prevents any user from reading or modifying another user's data.
- * The rules also explicitly disallow anonymous users, requiring a full sign-in.
+ * The `/participants` collection is an exception, allowing any authenticated
+ * user to read the documents for the Tribunal feature, but write access is
+ * still restricted to the document owner.
  *
  * Data Structure:
  * - /users/{userId}/...: The root for all private user data.
@@ -17,11 +19,12 @@
  *   - /guiltScore/{scoreId}: Contains the user's calculated guilt score.
  * - /questions/{questionId}: A top-level collection for assessment questions.
  *   This data is public to all clients but cannot be modified by them.
+ * - /participants/{userId}: Public-readable data for the Tribunal.
  *
  * Key Security Decisions:
- * - Strict Ownership: All user data is private. A user can only CRUD their own data.
- * - No Anonymous Users: As per user requirements, anonymous sign-in is blocked
- *   at the rules level, even if enabled in the Firebase console.
+ * - Strict Ownership for Private Data: A user can only CRUD their own data in `/users/{userId}`.
+ * - Public Reads for Tribunal: The `/participants` collection is readable by
+ *   any authenticated user to populate the tribunal.
  * - Read-Only Public Data: The `/questions` collection is publicly readable to
  *   allow the app to function for any user, but client-side writes are disabled
  *   to protect the integrity of the assessment.
@@ -37,10 +40,10 @@ service cloud.firestore {
     // Helper functions for reusable logic
     /**
      * isSignedIn
-     * Checks if a user is authenticated and is NOT an anonymous user.
+     * Checks if a user is authenticated.
      */
     function isSignedIn() {
-      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      return request.auth != null;
     }
 
     /**
@@ -63,9 +66,6 @@ service cloud.firestore {
     /**
      * @description   Manages user profile documents.
      * @path          /users/{userId}/profile/{profileId}
-     * @allow         (create) A user creates their own profile document.
-     * @deny          (get) A user tries to read another user's profile.
-     * @principle     Restricts access to a user's own data tree.
      */
     match /users/{userId}/profile/{profileId} {
       allow get: if isOwner(userId);
@@ -78,24 +78,15 @@ service cloud.firestore {
     /**
      * @description   Stores assessment questions.
      * @path          /questions/{questionId}
-     * @allow         (get, list) Any user, signed-in or not, can read questions.
-     * @deny          (create, update, delete) No client can modify the questions.
-     * @principle     Provides public read access for app content while preventing client-side modification.
      */
     match /questions/{questionId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if false;
     }
 
     /**
      * @description   Stores a user's answers to assessment questions.
      * @path          /users/{userId}/answers/{answerId}
-     * @allow         (create) A user submits an answer for themselves.
-     * @deny          (list) A user tries to list another user's answers.
-     * @principle     Enforces document ownership and validates relational integrity.
      */
     match /users/{userId}/answers/{answerId} {
       allow get: if isOwner(userId);
@@ -108,9 +99,6 @@ service cloud.firestore {
     /**
      * @description   Stores a user's final, calculated guilt score.
      * @path          /users/{userId}/guiltScore/{scoreId}
-     * @allow         (get) A user reads their own guilt score.
-     * @deny          (update) A user attempts to modify another user's score.
-     * @principle     Enforces document ownership and validates relational integrity.
      */
     match /users/{userId}/guiltScore/{scoreId} {
       allow get: if isOwner(userId);
@@ -119,5 +107,17 @@ service cloud.firestore {
       allow update: if isExistingOwner(userId) && request.resource.data.userProfileId == resource.data.userProfileId;
       allow delete: if isExistingOwner(userId);
     }
+    
+    /**
+     * @description   Public data for the tribunal.
+     * @path          /participants/{userId}
+     */
+    match /participants/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId);
+      allow delete: if false; // Participants should not delete their entry
+    }
   }
 }
+    

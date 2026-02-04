@@ -14,20 +14,23 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { AlertCircle } from 'lucide-react';
+import { useFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 export default function ConfessionPage() {
   const router = useRouter();
   const { language, profile, addAnswer } = useAppContext();
+  const { firestore, user } = useFirebase();
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [currentAnswer, setCurrentAnswer] = useState<any>(null);
   const [showFact, setShowFact] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!profile) {
+    if (!user) {
       router.push('/');
     }
-  }, [profile, router]);
+  }, [user, router]);
 
   const currentQuestion = questions[currentQuestionIndex];
 
@@ -43,12 +46,27 @@ export default function ConfessionPage() {
       setError(null);
 
       const score = currentQuestion.scoring(currentAnswer);
-      addAnswer({
+      const answerData = {
         questionId: currentQuestion.id,
         value: currentAnswer,
         score,
         questionText: currentQuestion.text[language],
-      });
+      };
+
+      addAnswer(answerData);
+
+      if (user) {
+        const answerForDb = {
+          userProfileId: user.uid,
+          questionId: currentQuestion.id,
+          answerText: String(currentAnswer),
+          pointsAwarded: score,
+          createdAt: new Date().toISOString(),
+        };
+        const answersColRef = collection(firestore, 'users', user.uid, 'answers');
+        addDocumentNonBlocking(answersColRef, answerForDb);
+      }
+
       setShowFact(true);
     } else {
       setShowFact(false);
@@ -63,7 +81,7 @@ export default function ConfessionPage() {
   
   const progressPercentage = ((currentQuestionIndex + 1) / questions.length) * 100;
 
-  if (!profile) return null;
+  if (!profile || !user) return null;
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
@@ -163,3 +181,4 @@ export default function ConfessionPage() {
     </div>
   );
 }
+    
