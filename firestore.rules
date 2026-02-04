@@ -1,0 +1,123 @@
+/**
+ * This ruleset enforces a strict user-ownership security model for the
+ * 'Cyclical Guilt' application. All user-specific data, including profiles,
+ * answers, and guilt scores, is nested within a user-specific document path,
+ * ensuring users can only access their own information.
+ *
+ * Core Philosophy:
+ * The security model is built on Path-Based Ownership. A user's authenticated
+ * UID must match the `{userId}` segment in the document path for access to be
+ * granted. This prevents any user from reading or modifying another user's data.
+ * The rules also explicitly disallow anonymous users, requiring a full sign-in.
+ *
+ * Data Structure:
+ * - /users/{userId}/...: The root for all private user data.
+ *   - /profile/{profileId}: Contains the user's profile document.
+ *   - /answers/{answerId}: Contains the user's answers to assessment questions.
+ *   - /guiltScore/{scoreId}: Contains the user's calculated guilt score.
+ * - /questions/{questionId}: A top-level collection for assessment questions.
+ *   This data is public to all clients but cannot be modified by them.
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: All user data is private. A user can only CRUD their own data.
+ * - No Anonymous Users: As per user requirements, anonymous sign-in is blocked
+ *   at the rules level, even if enabled in the Firebase console.
+ * - Read-Only Public Data: The `/questions` collection is publicly readable to
+ *   allow the app to function for any user, but client-side writes are disabled
+ *   to protect the integrity of the assessment.
+ * - Relational Integrity: On creation, documents within a user's path (like
+ *   answers or scores) must contain a `userProfileId` field that matches the
+ *   path's `{userId}`. This field is enforced as immutable to maintain a
+ *   permanent link to the owner.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for reusable logic
+    /**
+     * isSignedIn
+     * Checks if a user is authenticated and is NOT an anonymous user.
+     */
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    /**
+     * isOwner
+     * Checks if the currently signed-in user's UID matches the provided userId.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * isExistingOwner
+     * Checks for ownership and ensures the document already exists.
+     * Crucial for preventing modification of non-existent documents.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description   Manages user profile documents.
+     * @path          /users/{userId}/profile/{profileId}
+     * @allow         (create) A user creates their own profile document.
+     * @deny          (get) A user tries to read another user's profile.
+     * @principle     Restricts access to a user's own data tree.
+     */
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description   Stores assessment questions.
+     * @path          /questions/{questionId}
+     * @allow         (get, list) Any user, signed-in or not, can read questions.
+     * @deny          (create, update, delete) No client can modify the questions.
+     * @principle     Provides public read access for app content while preventing client-side modification.
+     */
+    match /questions/{questionId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description   Stores a user's answers to assessment questions.
+     * @path          /users/{userId}/answers/{answerId}
+     * @allow         (create) A user submits an answer for themselves.
+     * @deny          (list) A user tries to list another user's answers.
+     * @principle     Enforces document ownership and validates relational integrity.
+     */
+    match /users/{userId}/answers/{answerId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userProfileId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userProfileId == resource.data.userProfileId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description   Stores a user's final, calculated guilt score.
+     * @path          /users/{userId}/guiltScore/{scoreId}
+     * @allow         (get) A user reads their own guilt score.
+     * @deny          (update) A user attempts to modify another user's score.
+     * @principle     Enforces document ownership and validates relational integrity.
+     */
+    match /users/{userId}/guiltScore/{scoreId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userProfileId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userProfileId == resource.data.userProfileId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
