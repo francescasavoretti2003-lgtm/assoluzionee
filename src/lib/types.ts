@@ -7,7 +7,6 @@ export type Profile = {
   name: string;
   gender: string;
   age: number;
-  photo: string; // This is the data URI
   language: Language;
   photoUrl: string; // This is the data URI
 };

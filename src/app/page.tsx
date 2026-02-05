@@ -61,7 +61,6 @@ export default function ProfileCreationPage() {
       name: data.name,
       gender: data.gender,
       age: data.age,
-      photo: photo!,
       photoUrl: photo!, // Using data URI as photoUrl
       language: language,
     };
